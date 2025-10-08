@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Check-in QR Code</title>
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<style>
+  body { font-family: Arial; text-align:center; padding: 2rem; }
+  #reader { width: 300px; margin: auto; }
+  .success { color: green; font-weight: bold; margin-top: 1rem; }
+  #checkin-list { margin-top: 1rem; text-align: left; max-width: 400px; margin-left: auto; margin-right: auto; }
+  button { padding: 0.5rem 1rem; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>Check-in Béarn Express</h1>
+<p>Scannez votre QR code pour valider votre présence.</p>
+
+<div id="reader"></div>
+<p id="message"></p>
+<button onclick="showCheckins()">Voir la liste des check-ins</button>
+<div id="checkin-list"></div>
+
+<script>
+let checkins = JSON.parse(localStorage.getItem('checkins') || '{}');
+
+function normalizeName(name) {
+    // Nettoie les espaces et majuscules/minuscules
+    return name.trim().toLowerCase();
+}
+
+function generateUniqueName(name) {
+    const baseName = name;
+    let count = 1;
+    let newName = baseName;
+
+    const existing = Object.keys(checkins).filter(k => normalizeName(k).startsWith(normalizeName(baseName)));
+    if (existing.length > 0) {
+        count = existing.length + 1;
+        newName = `${baseName} #${count}`;
+    }
+    return newName;
+}
+
+function onScanSuccess(decodedText) {
+    let name = decodedText.trim();
+
+    // Si le nom existe déjà, on ajoute un numéro
+    const existing = Object.keys(checkins).filter(k => normalizeName(k) === normalizeName(name));
+    if (existing.length > 0) {
+        name = generateUniqueName(name);
+    }
+
+    if (!checkins[name]) {
+        checkins[name] = new Date().toLocaleString();
+        localStorage.setItem('checkins', JSON.stringify(checkins));
+        document.getElementById('message').innerHTML = `<span class="success">Check-in validé pour ${name} ! 🎉</span>`;
+    } else {
+        document.getElementById('message').innerHTML = `<span class="success">${name} a déjà fait son check-in à ${checkins[name]}.</span>`;
+    }
+    showCheckins();
+}
+
+function onScanFailure(error) {
+    // ignore les erreurs mineures
+}
+
+function showCheckins() {
+    const listDiv = document.getElementById('checkin-list');
+    listDiv.innerHTML = "";
+    const keys = Object.keys(checkins);
+    if (keys.length === 0) {
+        listDiv.innerHTML = "<em>Aucun check-in pour l'instant.</em>";
+    } else {
+        const ul = document.createElement('ul');
+        keys.forEach(key => {
+            const li = document.createElement('li');
+            li.textContent = `${key} → ${checkins[key]}`;
+            ul.appendChild(li);
+        });
+        listDiv.appendChild(ul);
+    }
+}
+
+// Initialisation du scanner
+let html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+</script>
+</body>
+</html>
